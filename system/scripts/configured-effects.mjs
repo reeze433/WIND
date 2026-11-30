@@ -17,7 +17,8 @@ export function configuredEffectData(item,entries,trigger){
    changes.push({key:`system.${path}.${entry.attribute}`,type:'add',value:entry.bonus,phase:'initial',priority:20});
   }
  }
- return {name:item.name,img:item.img,origin:item.uuid,statuses:[...new Set(statuses)],system:{changes},
+ const names=entries.map(entry=>entry.name?.trim()).filter(Boolean);
+ return {name:names.length?names.join(' / '):item.name,img:item.img,origin:item.uuid,statuses:[...new Set(statuses)],system:{changes},
   flags:{vitruviy:{itemEffect:true,configuredTrigger:trigger,sourceItemUuid:item.uuid,vision}}};
 }
 
@@ -37,7 +38,8 @@ export async function editConfiguredEffect(item,index){
  const statuses=statusDefinitions();
  const values=await foundry.applications.api.DialogV2.prompt({
   window:{title:t('ConfiguredEffect')},classes:['vitruviy','vit-dialog'],rejectClose:false,
-  content:`<div class="vit-roll-form">${field('ConfiguredEffectKind',select('kind',[['bonus',t('EffectBonus')],['status',t('ConfiguredStatus')]]))}
+  content:`<div class="vit-roll-form">${field('EffectName',`<input name="name" maxlength="80" value="${escape(old.name??'')}">`)}
+  ${field('ConfiguredEffectKind',select('kind',[['bonus',t('EffectBonus')],['status',t('ConfiguredStatus')]]))}
   ${field('ConfiguredTrigger',select('trigger',[['action',t('ApplyConfiguredEffect')],['prepared',t('Prepared')]]))}
   ${field('EffectRecipient',select('target',[['self',t('EffectSelf')],['target',t('EffectTarget')]]))}
   <section data-effect-kind="bonus">${field('EffectBranch',select('branch',Object.entries(branches).map(([id,label])=>[id,t(label)])))}
@@ -61,6 +63,8 @@ export async function editConfiguredEffect(item,index){
  const {kind,trigger,branch,attribute,status}=values;
  const target=trigger==='prepared'?'self':values.target;
  if(!['action','prepared'].includes(trigger)||!['self','target'].includes(target))throw Error(t('InvalidCheck'));
+ const name=String(values.name??'').trim();
+ if(name.length>80)throw Error(t('InvalidCheck'));
  let entry;
  if(kind==='bonus'){
   const bonus=Number(values.bonus);
@@ -72,13 +76,13 @@ export async function editConfiguredEffect(item,index){
   entry={kind,trigger,target,status,distance};
  }
  const next=[...configuredEffects(item)];
- if(index===undefined)next.push(entry);else if(next[index]===entries[index]&&next[index])next[index]=entry;else return;
+ if(index===undefined)next.push({...entry,name});else if(next[index]===entries[index]&&next[index])next[index]={...entry,name};else return;
  await item.update({'system.configuredEffects':next});
 }
 
 export function configuredEffectViews(item){
  return configuredEffects(item).map((entry,index)=>({
-  index,trigger:t(entry.trigger==='prepared'?'Prepared':'ApplyConfiguredEffect'),
+  index,name:entry.name,trigger:t(entry.trigger==='prepared'?'Prepared':'ApplyConfiguredEffect'),
   label:entry.kind==='bonus'?`${t(entry.attribute)} · ${t(branches[entry.branch])} ${entry.bonus>0?'+':''}${entry.bonus}`:
    game.i18n.localize(statusDefinitions().find(status=>status.id===entry.status)?.name??entry.status)
  }));

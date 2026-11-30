@@ -64,9 +64,9 @@ async function activateItem(item,user,visibility,tokenUuid){
  if(!Number.isSafeInteger(cost)||cost<0)throw Error(t('InvalidCheck'));
  if(cost>actor.system.inspiration.value)throw Error(t('NotEnoughInspiration'));
  const before=actor.system.inspiration.value,useId=randomId(),snapshot=itemSnapshot(item);
- if(item.system.valueFormula?.trim()){
-  const value=itemFormulaValue(item);
-  if(!item.system.rollEnabled){snapshot.dealsDamage=true;snapshot.potentialDamage=value;}
+ if(!item.system.rollEnabled&&item.system.valueFormula?.trim()){
+  snapshot.dealsDamage=true;
+  snapshot.potentialDamage=itemFormulaValue(item);
  }
  if(snapshot.area?.placement==='self')await validateSelfArea(item.actor,tokenUuid,user);
  const description=await itemTextHTML(snapshot.description,item);
@@ -109,12 +109,15 @@ export async function rollActionCard(message,options={}){
   const snapshot=itemSnapshot(item);
   snapshot.targets=message.getFlag('vitruviy','item')?.targets?.length?message.getFlag('vitruviy','item').targets:[...(game.user.targets??[])].filter(token=>token.actor&&token.document?.uuid).map(token=>({uuid:token.document.uuid,name:token.name,actorUuid:token.actor.uuid}));
   snapshot.dealsDamage=item.system.dealsDamage===true||Boolean(item.system.valueFormula?.trim());
-  const damage=snapshot.dealsDamage?(itemFormulaValue(item,result.total)??damageForSuccesses(result.total,snapshot.tier)):null;
+  const formula=item.system.valueFormula?.trim();
+  const tierValue=item.system.dealsDamage?damageForSuccesses(result.total,snapshot.tier):0;
+  const damage=snapshot.dealsDamage?tierValue+(itemFormulaValue(item,result.total)??0):null;
+  if(damage!==null&&!Number.isSafeInteger(damage))throw Error(t('InvalidItemFormula'));
   snapshot.potentialDamage=damage;
   const descriptionHTML=await itemTextHTML(snapshot.description,item);
   const {rolls=[],...check}=result;
   const data={rolls,
-   content:checkHTML(result,item.name,'',{descriptionHTML,damage,modifier:snapshot.modifier,tier:snapshot.tier,hasTier:snapshot.hasTier,valueFormula:item.system.valueFormula?.trim(),img:item.img,quantity:snapshot.quantity}),
+   content:checkHTML(result,item.name,'',{descriptionHTML,damage,modifier:snapshot.modifier,tier:snapshot.tier,hasTier:snapshot.hasTier,valueFormula:formula,includeTierValue:item.system.dealsDamage,img:item.img,quantity:snapshot.quantity}),
    'flags.vitruviy.actionResult':true,'flags.vitruviy.item':snapshot,'flags.vitruviy.check':{...check,attribute:item.system.attribute}};
   data.content=data.content.replace('</article>',`${message.getFlag('vitruviy','activationReceipt')??''}${message.getFlag('vitruviy','effectReceipt')??''}${message.getFlag('vitruviy','areaReceipt')??''}${message.getFlag('vitruviy','activationRefunded')?`<p>${t('ActionResourcesReturned')}</p>`:''}</article>`);
   ChatMessage.applyMode(data,result.messageMode);

@@ -47,15 +47,9 @@
 {{#if chargeReceiver}}<label class="vit-check-label"><input type="checkbox" name="system.chargeRestoreFull" {{checked system.chargeRestoreFull}} {{#unless editable}}disabled{{/unless}}>{{localize 'VIT.ChargeRestoreFull'}}</label>
 {{#unless system.chargeRestoreFull}}<label>{{localize 'VIT.RestoreChargeAmount'}}<input type="number" name="system.restoreChargeAmount" value="{{system.restoreChargeAmount}}" min="1" step="1" {{#unless editable}}disabled{{/unless}}></label>{{/unless}}{{/if}}<p class="vit-hint">{{localize 'VIT.ChargeReceiverHint'}}</p></section>
 </div></details>
-<details class="vit-item-group" data-item-group="effects" ><summary><span>{{localize 'VIT.AMEffectsHeader'}}</span> {{#if system.effectEnabled}}<small>{{localize 'VIT.AMyes'}}</small>{{/if}}</summary><div class="vit-item-group-content">
-<label class="vit-check-label"><input type="checkbox" name="system.effectEnabled" {{checked system.effectEnabled}} {{#unless editable}}disabled{{/unless}}>{{localize 'VIT.EffectEnabled'}}</label>
-{{#if system.effectEnabled}}<label>{{localize 'VIT.EffectBranch'}}<select name="system.effectBranch" {{#unless editable}}disabled{{/unless}}>{{selectOptions branches selected=system.effectBranch}}</select></label><label>{{localize 'VIT.EffectName'}}<input name="system.effectName" value="{{system.effectName}}" placeholder="{{item.name}}" {{#unless editable}}disabled{{/unless}}></label>
-<label>{{localize 'VIT.EffectRecipient'}}<select name="system.effectTarget" {{#unless editable}}disabled{{/unless}}>{{selectOptions effectTargets selected=system.effectTarget}}</select></label>
-<label>{{localize 'VIT.Attribute'}}<select name="system.effectAttribute" {{#unless editable}}disabled{{/unless}}>{{selectOptions effectAttributes selected=system.effectAttribute}}</select></label>
-<label>{{localize 'VIT.EffectBonus'}}<input type="number" name="system.effectBonus" value="{{system.effectBonus}}" min="-6" max="6" step="1" {{#unless editable}}disabled{{/unless}}></label>{{/if}}
-<p class="vit-hint">{{localize 'VIT.EffectHint'}}</p>
+<details class="vit-item-group" data-item-group="effects" ><summary><span>{{localize 'VIT.AMEffectsHeader'}}</span></summary><div class="vit-item-group-content">
 <ul class="vit-configured-effects">{{#each configuredEffectViews}}<li>
-<button type="button" data-action="configureEffect" data-index="{{index}}">{{label}} · {{trigger}}</button>
+<button type="button" data-action="configureEffect" data-index="{{index}}">{{#if name}}{{name}} · {{/if}}{{label}} · {{trigger}}</button>
 <button type="button" data-action="removeConfiguredEffect" data-index="{{index}}" aria-label="{{localize 'VIT.Delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
 </li>{{/each}}</ul>
 <button type="button" data-action="configureEffect">{{localize 'VIT.AddConfiguredEffect'}}</button>
