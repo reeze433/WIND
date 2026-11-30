@@ -2,7 +2,7 @@
   "id": "vitruviy",
   "title": "WIND",
   "description": "Wind — самостоятельная игровая система для Foundry VTT.",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "compatibility": {
     "minimum": "14",
     "verified": "14.368",
@@ -79,6 +79,6 @@
   "primaryTokenAttribute": "health",
   "url": "https://github.com/reeze433/WIND",
   "manifest": "https://github.com/reeze433/WIND/releases/latest/download/system.json",
-  "download": "https://github.com/reeze433/WIND/releases/download/v0.4.1/vitruviy-0.4.1.zip",
+  "download": "https://github.com/reeze433/WIND/releases/download/v0.4.2/vitruviy-0.4.2.zip",
   "bugs": "https://github.com/reeze433/WIND/issues"
 }

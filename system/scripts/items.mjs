@@ -26,15 +26,20 @@ export function itemSnapshot(item){
   description:system.description,area:areaSettings(system),valueMode:(item.windMode?.valueMode==='inherit'?system.valueMode:item.windMode?.valueMode??system.valueMode)==='healing'?'healing':'damage',
   dealsDamage:false,targets:[]};
 }
-export function itemFormulaValue(item,successes=0){
+export function itemFormulaValue(item,successes=0,tierValue=null){
  const formula=item.system.valueFormula?.trim();
  if(!formula)return null;
+ const multiplier=formula.match(/^(?:\*{1,2}|×)\s*(.*)$/s);
+ if(multiplier&&(tierValue===null||!multiplier[1]))throw Error(t('ItemMultiplierRequiresTier'));
+ const expression=multiplier?`base * (${multiplier[1]})`:formula;
  const branch=item.system.rollBranch??'attack';
  const attributes=Object.fromEntries(ATTRIBUTES.map(key=>[key,attributePool(item.actor,key,branch)]));
  try{
-  const result=Math.floor(resourceFormula(formula,attributes,{variables:{tier:tierModifier(item.system.tier),тир:tierModifier(item.system.tier),successes,успехи:successes}}));
+  const result=Math.floor(resourceFormula(expression,attributes,{variables:{base:tierValue,tier:tierModifier(item.system.tier),тир:tierModifier(item.system.tier),successes,успехи:successes}}));
   if(!Number.isSafeInteger(result)||result<0)throw Error();
-  return result;
+  const total=result+(multiplier?0:tierValue??0);
+  if(!Number.isSafeInteger(total))throw Error();
+  return total;
  }catch{throw Error(t('InvalidItemFormula'));}
 }
 function assertOwner(item){if(!item?.isOwner||!item.actor?.isOwner)throw Error(t('NoPermission'));}
@@ -111,7 +116,7 @@ export async function rollActionCard(message,options={}){
   snapshot.dealsDamage=item.system.dealsDamage===true||Boolean(item.system.valueFormula?.trim());
   const formula=item.system.valueFormula?.trim();
   const tierValue=item.system.dealsDamage?damageForSuccesses(result.total,snapshot.tier):0;
-  const damage=snapshot.dealsDamage?tierValue+(itemFormulaValue(item,result.total)??0):null;
+  const damage=snapshot.dealsDamage?(itemFormulaValue(item,result.total,item.system.dealsDamage?tierValue:null)??tierValue):null;
   if(damage!==null&&!Number.isSafeInteger(damage))throw Error(t('InvalidItemFormula'));
   snapshot.potentialDamage=damage;
   const descriptionHTML=await itemTextHTML(snapshot.description,item);

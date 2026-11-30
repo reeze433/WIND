@@ -10,7 +10,7 @@
 
 ## Вручную
 
-Скачайте `vitruviy-0.4.1.zip` из GitHub Releases. При выключенном Foundry распакуйте папку `vitruviy` в пользовательский каталог `Data/systems/`. Итоговый путь: `Data/systems/vitruviy/system.json`.
+Скачайте `vitruviy-0.4.2.zip` из GitHub Releases. При выключенном Foundry распакуйте папку `vitruviy` в пользовательский каталог `Data/systems/`. Итоговый путь: `Data/systems/vitruviy/system.json`.
 
 ## Обновления
 
