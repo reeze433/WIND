@@ -1,3 +1,7 @@
+import {configuredEffects,syncConfiguredEffects} from './configured-effects.mjs';
+import {resourceFormula} from './resource-formula.mjs';
+import {attributePool} from './branches.mjs';
+import {ATTRIBUTES} from './dice.mjs';
 import {updateActionRoll} from './action-dice.mjs';
 import {inspirationReceipt} from './inspiration-chat.mjs';
 import {refundInspiration} from './rolls.mjs';
@@ -19,8 +23,19 @@ export function itemSnapshot(item){
  const system=item.system;
  return {uuid:item.uuid,modeId:item.windMode?.id,name:item.name,img:item.img,attribute:system.attribute,
   quantity:system.quantity,tier:system.tier,hasTier:system.hasTier!==false,modifier:tierModifier(system.tier),
-  description:system.description,area:areaSettings(system),valueMode:item.windMode?.valueMode==='healing'?'healing':'damage',
+  description:system.description,area:areaSettings(system),valueMode:(item.windMode?.valueMode==='inherit'?system.valueMode:item.windMode?.valueMode??system.valueMode)==='healing'?'healing':'damage',
   dealsDamage:false,targets:[]};
+}
+export function itemFormulaValue(item,successes=0){
+ const formula=item.system.valueFormula?.trim();
+ if(!formula)return null;
+ const branch=item.system.rollBranch??'attack';
+ const attributes=Object.fromEntries(ATTRIBUTES.map(key=>[key,attributePool(item.actor,key,branch)]));
+ try{
+  const result=Math.floor(resourceFormula(formula,attributes,{variables:{tier:tierModifier(item.system.tier),тир:tierModifier(item.system.tier),successes,успехи:successes}}));
+  if(!Number.isSafeInteger(result)||result<0)throw Error();
+  return result;
+ }catch{throw Error(t('InvalidItemFormula'));}
 }
 function assertOwner(item){if(!item?.isOwner||!item.actor?.isOwner)throw Error(t('NoPermission'));}
 export async function resolveActionItem(message){
@@ -49,6 +64,10 @@ async function activateItem(item,user,visibility,tokenUuid){
  if(!Number.isSafeInteger(cost)||cost<0)throw Error(t('InvalidCheck'));
  if(cost>actor.system.inspiration.value)throw Error(t('NotEnoughInspiration'));
  const before=actor.system.inspiration.value,useId=randomId(),snapshot=itemSnapshot(item);
+ if(item.system.valueFormula?.trim()){
+  const value=itemFormulaValue(item);
+  if(!item.system.rollEnabled){snapshot.dealsDamage=true;snapshot.potentialDamage=value;}
+ }
  if(snapshot.area?.placement==='self')await validateSelfArea(item.actor,tokenUuid,user);
  const description=await itemTextHTML(snapshot.description,item);
  if(cost)await checkedUpdate(actor,{'system.inspiration.value':before-cost,[`flags.vitruviy.resourceUses.${useId}`]:true},{vitruviyResourceUseId:useId,vitruviyItemMessageId:useId});
@@ -58,7 +77,7 @@ async function activateItem(item,user,visibility,tokenUuid){
   const flags={actionCard:true,activationResources:true,activationReceipt:receipt,item:snapshot,
    ...(cost?{resource:{actorUuid:actor.uuid,cost,useId,refundOnly:true}}:{}),
    ...(uses.length||quantity||customResource?{chargeUse:{actorUuid:actor.uuid,useId:chargeUseId,uses,quantity,customResource}}:{})};
-  const message={author:user.id,speaker:ChatMessage.getSpeaker({actor}),content:`<article class="vit-chat vit-action-card"><header><img class="vit-chat-item-icon" src="${escape(snapshot.img??'icons/svg/item-bag.svg')}" alt="">${escape(snapshot.name)}</header><div class="vit-public-description vit-item-rich">${description}</div><p class="vit-hint">${t('ActionDeclarationHint')}</p>${receipt}</article>`,flags:{vitruviy:flags}};
+  const message={author:user.id,speaker:ChatMessage.getSpeaker({actor}),content:`<article class="vit-chat vit-action-card"><header><img class="vit-chat-item-icon" src="${escape(snapshot.img??'icons/svg/item-bag.svg')}" alt="">${escape(snapshot.name)}</header><div class="vit-public-description vit-item-rich">${description}</div><p class="vit-hint">${snapshot.dealsDamage?`${t('Value')}: ${snapshot.potentialDamage}`:t('ActionDeclarationHint')}</p>${receipt}</article>`,flags:{vitruviy:flags}};
   ChatMessage.applyMode(message,visibility);
   const created=await ChatMessage.create(message);if(!created)throw Error(t('UpdateCancelled'));
   if(snapshot.area?.placement==='self')try{await createActivationArea(item.actor,created,tokenUuid,user);}catch(error){try{await created.delete();}catch(cleanupError){console.error(cleanupError);ui.notifications.error(t('ResourceRollbackFailed'));}throw error;}
@@ -89,13 +108,13 @@ export async function rollActionCard(message,options={}){
   if(!result)return null;
   const snapshot=itemSnapshot(item);
   snapshot.targets=message.getFlag('vitruviy','item')?.targets?.length?message.getFlag('vitruviy','item').targets:[...(game.user.targets??[])].filter(token=>token.actor&&token.document?.uuid).map(token=>({uuid:token.document.uuid,name:token.name,actorUuid:token.actor.uuid}));
-  snapshot.dealsDamage=item.system.dealsDamage===true;
-  const damage=snapshot.dealsDamage?damageForSuccesses(result.total,snapshot.tier):null;
+  snapshot.dealsDamage=item.system.dealsDamage===true||Boolean(item.system.valueFormula?.trim());
+  const damage=snapshot.dealsDamage?(itemFormulaValue(item,result.total)??damageForSuccesses(result.total,snapshot.tier)):null;
   snapshot.potentialDamage=damage;
   const descriptionHTML=await itemTextHTML(snapshot.description,item);
   const {rolls=[],...check}=result;
   const data={rolls,
-   content:checkHTML(result,item.name,'',{descriptionHTML,damage,modifier:snapshot.modifier,tier:snapshot.tier,hasTier:snapshot.hasTier,img:item.img,quantity:snapshot.quantity}),
+   content:checkHTML(result,item.name,'',{descriptionHTML,damage,modifier:snapshot.modifier,tier:snapshot.tier,hasTier:snapshot.hasTier,valueFormula:item.system.valueFormula?.trim(),img:item.img,quantity:snapshot.quantity}),
    'flags.vitruviy.actionResult':true,'flags.vitruviy.item':snapshot,'flags.vitruviy.check':{...check,attribute:item.system.attribute}};
   data.content=data.content.replace('</article>',`${message.getFlag('vitruviy','activationReceipt')??''}${message.getFlag('vitruviy','effectReceipt')??''}${message.getFlag('vitruviy','areaReceipt')??''}${message.getFlag('vitruviy','activationRefunded')?`<p>${t('ActionResourcesReturned')}</p>`:''}</article>`);
   ChatMessage.applyMode(data,result.messageMode);
@@ -135,12 +154,27 @@ export async function applyActionEffect(message){
  if(!game.user.isGM)throw Error(t('NoPermission'));
  return locked(message,'effect',async()=>{
   const item=await resolveActionItem(message);
-  const targets=item.system.effectTarget==='self'?[]:await confirmItemTargets(item);
+  const entries=configuredEffects(item).filter(entry=>entry.trigger==='action');
+  const legacy=item.system.effectEnabled;
+  const needsTargets=entries.some(entry=>entry.target==='target')||(legacy&&item.system.effectTarget!=='self');
+  const targets=needsTargets?await confirmItemTargets(item):[];
   if(targets===null)return null;
-  const effect=await prepareItemEffect(item,targets);if(!effect)return null;
-  await checkedUpdate(message,{'flags.vitruviy.itemEffect':effect});
-  await applyItemEffect(message,game.user.id);
-  const receipt=`<p class="vit-applied-effect">${t('ApplyConfiguredEffect')}: ${escape(effect.name)} (${escape(t(effect.attribute))} ${effect.bonus>0?'+':''}${effect.bonus})</p>`;
+  const effect=legacy?await prepareItemEffect(item,targets):null;
+  if(legacy&&!effect)return null;
+  if(effect){
+   await checkedUpdate(message,{'flags.vitruviy.itemEffect':effect});
+   await applyItemEffect(message,game.user.id);
+  }
+  const recipients=new Map([[item.actor.uuid,{actor:item.actor,entries:entries.filter(entry=>entry.target==='self')}]]);
+  for(const token of targets){
+   const actor=token.actor;
+   if(!actor?.isOwner)throw Error(t('NoPermission'));
+   const record=recipients.get(actor.uuid)??{actor,entries:[]};
+   if(!record.targeted)record.entries.push(...entries.filter(entry=>entry.target==='target'));
+   record.targeted=true;recipients.set(actor.uuid,record);
+  }
+  for(const record of recipients.values())if(record.entries.length)await syncConfiguredEffects(item,record.actor,record.entries,'action');
+  const receipt=`<p class="vit-applied-effect">${t('ApplyConfiguredEffect')}: ${escape(item.name)}</p>`;
   await checkedUpdate(message,{'flags.vitruviy.effectReceipt':receipt,content:message.content.replace(/<p class="vit-applied-effect">[\s\S]*?<\/p>/g,'').replace('</article>',`${receipt}</article>`)});
   return true;
  });
@@ -162,7 +196,7 @@ export async function addActionControls(message,html){
   if(message.getFlag('vitruviy','activationResources')&&(message.getFlag('vitruviy','resource')||message.getFlag('vitruviy','chargeUse'))){
    const returned=actionResourcesReturned(message,item.actor);button(t(returned?'ActionResourcesReturned':'RefundActionResources'),()=>refundActionResources(message));controls.lastElementChild.disabled=returned;
   }
-  if(item.system.effectEnabled&&game.user.isGM)button(t('ApplyConfiguredEffect'),()=>applyActionEffect(message));
+  if((item.system.effectEnabled||configuredEffects(item).some(entry=>entry.trigger==='action'))&&game.user.isGM)button(t('ApplyConfiguredEffect'),()=>applyActionEffect(message));
  }
  const targetSection=card.querySelector('.vit-chat-targets');
  if(targetSection)card.insertBefore(controls,targetSection);else card.append(controls);

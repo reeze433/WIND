@@ -25,6 +25,7 @@ export function resourceFormula(source,attributes={},context={}){
     }else{
       const name=String(token??'').replace(/^@/,'').replace(/^(?:system\.)?attributes\./,'').replace(/^атт?рибут_/u,'');
       if(['максимум','maximum','maxvalue','max'].includes(name))value=Number(context.maximum);
+      else if(Object.hasOwn(context.variables??{},name))value=Number(context.variables[name]);
       else{const key=RU[name]??name;if(!KEYS.includes(key))throw new Error('Unknown attribute');value=Number(attributes[key]);}
     }
     depth--;return checked(value);

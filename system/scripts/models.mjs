@@ -43,7 +43,7 @@ export class CardData extends foundry.abstract.TypeDataModel {
     return super.migrateData(source);
   }
   static defineSchema() {
-    return {actionModes:new f.ArrayField(new f.ObjectField(),{initial:()=>[]}),category:new f.StringField({initial:'equipment',choices:['condition','ability','equipment','custom','other']}), level: integer(1, 0, 6), description: new f.HTMLField({initial: ""}), privateDescription: new f.HTMLField({initial: ""}),
+    return {visionDistanceFactor:new f.NumberField({initial:1,min:0,max:100}),configuredEffects:new f.ArrayField(new f.ObjectField(),{initial:()=>[]}),actionModes:new f.ArrayField(new f.ObjectField(),{initial:()=>[]}),category:new f.StringField({initial:'equipment',choices:['condition','ability','equipment','custom','other']}), level: integer(1, 0, 6), description: new f.HTMLField({initial: ""}), privateDescription: new f.HTMLField({initial: ""}),
       customResourceId:new f.StringField({initial:''}),customResourceCost:integer(1,1),
       quantityUsage:new f.StringField({initial:'auto',choices:['auto','none','consume']}),quantityCost:integer(1,1),
       quantity: integer(1), price: integer(0), damage: integer(1), cost: integer(0), inspirationEnabled: new f.BooleanField({initial: false}),
@@ -61,6 +61,7 @@ export class CardData extends foundry.abstract.TypeDataModel {
       chargeReceiverId:new f.StringField({initial:''}),restoreChargeAmount:integer(1,1),chargeRestoreFull:new f.BooleanField({initial:false}),
       hasTier: new f.BooleanField({initial:true}),
       tier: new f.StringField({required: true, nullable: false, initial: "E", choices: Object.keys(TIERS)}),
+      valueFormula:new f.StringField({initial:''}),valueMode:new f.StringField({initial:'damage',choices:['damage','healing']}),
       rollEnabled: new f.BooleanField({initial: false}), dealsDamage: new f.BooleanField({initial: false}),
       attribute: new f.StringField({initial: "combat", choices: ATTRIBUTES}), schemaVersion: integer(2, 1)};
   }

@@ -1,3 +1,4 @@
+import {dialogChoices,rememberChoices} from './dialog-memory.mjs';
 import {maybeSpawnBlood} from './auto-blood.mjs';
 import {t, escape} from "./rolls.mjs";
 import {defenseFor} from './targets.mjs';
@@ -37,8 +38,9 @@ export async function applyDamage(message) {
     const outcomes=new Map(),healthViews=new Map(),attack=message.getFlag('vitruviy','check')?.total;
     await Promise.all([...candidates.keys()].map(async uuid=>{const actor=(await fromUuid(uuid))?.actor,response=actor?defenseFor(actor,message):null;if(actor)healthViews.set(uuid,{value:actor.system.health.value,max:actor.system.health.max});outcomes.set(uuid,response?.hidden?t('ResponseHidden'):Number.isSafeInteger(response?.total)&&Number.isSafeInteger(attack)?t(attack>response.total?'AttackWins':'AttackBlocked'):t('ValueNoResponse'));}));
     for(const token of rows){token.outcome=outcomes.get(token.uuid);token.health=healthViews.get(token.uuid);}
+    const defaultMode=item.valueMode??dialogChoices('applyValue').mode;
     const values = await foundry.applications.api.DialogV2.prompt({classes:["vitruviy","vit-dialog","vit-value-dialog"],window: {title: t("ApplyValue")},
-      content: `<div class="vit-roll-form"><label>${t('ValueMode')}<select name="mode"><option value="damage" ${item.valueMode!=='healing'?'selected':''}>${t('Damage')}</option><option value="healing" ${item.valueMode==='healing'?'selected':''}>${t('Healing')}</option></select></label><label>${t('Value')}<input name="amount" type="number" value="${item.potentialDamage}" min="0" step="1" required></label><p class="vit-hint" title="${escape(t('ValueMultiplierHint'))}">${t('ValueActiveTabHint')} <i class="fas fa-circle-info" aria-hidden="true"></i></p>${valueTargetTabs(groups)}</div>`,
+      content: `<div class="vit-roll-form"><label>${t('ValueMode')}<select name="mode"><option value="damage" ${defaultMode!=='healing'?'selected':''}>${t('Damage')}</option><option value="healing" ${defaultMode==='healing'?'selected':''}>${t('Healing')}</option></select></label><label>${t('Value')}<input name="amount" type="number" value="${item.potentialDamage}" min="0" step="1" required></label><p class="vit-hint" title="${escape(t('ValueMultiplierHint'))}">${t('ValueActiveTabHint')} <i class="fas fa-circle-info" aria-hidden="true"></i></p>${valueTargetTabs(groups)}</div>`,
       render:(_event,dialog)=>{bindValueModifiers(dialog.element);bindValueTargets(dialog.element);bindValueSummary(dialog.element);},
       ok: {label: t("ApplyValue"), callback: (_event, button) => Object.fromEntries(new FormData(button.form))}, rejectClose: false});
     if (!values) return;
@@ -59,6 +61,7 @@ export async function applyDamage(message) {
       if(previous&&previous.amount!==adjusted)throw Error(t('ValueConflictingTokens'));
       actors.set(key,{actor,amount:adjusted,tokenUuids:[...(previous?.tokenUuids??[]),uuid]});}
     for(const {actor,amount,tokenUuids} of actors.values())await resourceOperation(actor,'applyValue',{messageUuid:message.uuid,amount,mode,tokenUuids},()=>applyValueNow(actor,message,amount,mode,tokenUuids));
+    rememberChoices('applyValue',{mode},['mode']);
     return [...actors.values()][0]?.actor;
   } finally { pending.delete(message.uuid); }
 }

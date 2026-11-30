@@ -3,6 +3,7 @@
 <nav class="vit-item-tabs" role="tablist" aria-label="{{localize 'VIT.ItemSections'}}"><button type="button" role="tab" data-action="itemTab" data-tab="description" aria-selected="{{itemDescriptionTab}}">{{localize 'VIT.ItemDescriptionTab'}}</button><button type="button" role="tab" data-action="itemTab" data-tab="activation" aria-selected="{{itemActivationTab}}">{{localize 'VIT.ItemActivationTab'}}</button></nav>
 <section class="vit-item-tab-panel" data-item-panel="description" {{#unless itemDescriptionTab}}hidden{{/unless}}><details class="vit-item-group" data-item-group="metadata" open><summary><span>{{localize 'VIT.ItemGroupMetadata'}}</span></summary><div class="vit-item-group-content">
 <label>{{localize 'VIT.Category'}}<select name="system.category" {{#unless editable}}disabled{{/unless}}>{{selectOptions categories selected=category}}</select></label>
+{{#if visionCondition}}<label>{{localize 'VIT.VisionDistanceFactor'}}<input type="number" step="any" min="0" max="100" name="system.visionDistanceFactor" value="{{system.visionDistanceFactor}}"></label>{{/if}}
 <label>{{localize 'VIT.Price'}}<input type="number" name="system.price" value="{{system.price}}" min="0" {{#unless editable}}disabled{{/unless}}></label>
 <label class="vit-check-label"><input type="checkbox" name="system.prepared" {{checked system.prepared}} {{#unless editable}}disabled{{/unless}}>{{localize 'VIT.Prepared'}}</label>
 </div></details>
@@ -18,6 +19,9 @@
 <details class="vit-item-group" data-item-group="roll" {{#unless actionModeViews.length}}open{{/unless}}><summary><span>{{localize 'VIT.ItemGroupRoll'}}</span> {{#if system.rollEnabled}}<small>{{lookup attributes system.attribute}}</small>{{/if}}</summary><div class="vit-item-group-content">
 <label class="vit-check-label"><input type="checkbox" name="system.hasTier" {{checked system.hasTier}} {{#unless editable}}disabled{{/unless}}>{{localize 'VIT.HasTier'}}</label>
 {{#if system.hasTier}}<label>{{localize 'VIT.Tier'}}<select name="system.tier" {{#unless editable}}disabled{{/unless}}>{{selectOptions tiers selected=system.tier}}</select></label>{{/if}}
+<label>{{localize 'VIT.ItemValueFormula'}}<input name="system.valueFormula" maxlength="300" value="{{system.valueFormula}}" placeholder="5 + Сражение * Tier"></label>
+<p class="vit-hint">{{localize 'VIT.ItemValueFormulaHint'}}</p>
+<label>{{localize 'VIT.ValueMode'}}<select name="system.valueMode">{{selectOptions valueModes selected=system.valueMode}}</select></label>
 <label class="vit-check-label"><input type="checkbox" name="system.rollEnabled" {{checked system.rollEnabled}} {{#unless editable}}disabled{{/unless}}>{{localize 'VIT.RollEnabled'}}</label>
 {{#if system.rollEnabled}}<label>{{localize 'VIT.RollBranch'}}<select name="system.rollBranch" {{#unless editable}}disabled{{/unless}}>{{selectOptions branches selected=system.rollBranch}}</select></label><label>{{localize 'VIT.Attribute'}}<select name="system.attribute" {{#unless editable}}disabled{{/unless}}>{{selectOptions attributes selected=system.attribute}}</select></label>
 <label class="vit-check-label"><input type="checkbox" name="system.dealsDamage" {{checked system.dealsDamage}} {{#unless editable}}disabled{{/unless}}>{{localize 'VIT.DealsDamage'}}</label>
@@ -50,6 +54,11 @@
 <label>{{localize 'VIT.Attribute'}}<select name="system.effectAttribute" {{#unless editable}}disabled{{/unless}}>{{selectOptions effectAttributes selected=system.effectAttribute}}</select></label>
 <label>{{localize 'VIT.EffectBonus'}}<input type="number" name="system.effectBonus" value="{{system.effectBonus}}" min="-6" max="6" step="1" {{#unless editable}}disabled{{/unless}}></label>{{/if}}
 <p class="vit-hint">{{localize 'VIT.EffectHint'}}</p>
+<ul class="vit-configured-effects">{{#each configuredEffectViews}}<li>
+<button type="button" data-action="configureEffect" data-index="{{index}}">{{label}} · {{trigger}}</button>
+<button type="button" data-action="removeConfiguredEffect" data-index="{{index}}" aria-label="{{localize 'VIT.Delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+</li>{{/each}}</ul>
+<button type="button" data-action="configureEffect">{{localize 'VIT.AddConfiguredEffect'}}</button>
 </div></details>
 <details class="vit-item-group" data-item-group="area" ><summary><span>{{localize 'VIT.AreaOfUse'}}</span> {{#if system.areaEnabled}}<small>{{lookup areaShapes system.areaShape}}</small>{{/if}}</summary><div class="vit-item-group-content">
 <label class="vit-check-label"><input type="checkbox" name="system.areaEnabled" {{checked system.areaEnabled}} {{#unless editable}}disabled{{/unless}}>{{localize 'VIT.AreaEnabled'}}</label>

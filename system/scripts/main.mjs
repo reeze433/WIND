@@ -1,3 +1,5 @@
+import {registerPreparedEffects} from './configured-effects.mjs';
+import {registerStatusVision} from './status-vision.mjs';
 import {registerAutoBlood,toggleAutoBlood} from './auto-blood.mjs';
 import {randomTile} from './random-tile.mjs';
 import {captureInspirationChange,announceInspirationChange} from './inspiration-chat.mjs';
@@ -50,6 +52,8 @@ Hooks.once("init", () => {
   registerCustomResources();
   installTokenFonts();
   registerWound();
+  registerStatusVision();
+  registerPreparedEffects();
   CONFIG.Actor.trackableAttributes = {character: {bar: ["health"], value: ["inspiration.value", "experience.value"]}, npc: {bar: ["health"], value: ["inspiration.value"]}};
   game.vitruviy = {toggleAutoBlood,randomTile,chooseAndRollInitiative,rest,setInitiativeAttribute,spendInspiration,toggleItemInspiration,selectedActor,macroAction,combatAction,repairHealthEstimate,rollAttribute, rollItem, applyDamage, rollCoin, rollSuccessDice, evaluateCheck, grantInspiration, fixTokenVision, integrations: {tokenbar: false}, schemaVersion: 3};
   game.wind=game.vitruviy;

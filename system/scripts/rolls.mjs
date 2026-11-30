@@ -1,3 +1,4 @@
+import {dialogChoices,rememberChoices} from './dialog-memory.mjs';
 import {inspirationReceipt,inspirationText} from './inspiration-chat.mjs';
 import {attributePool} from './branches.mjs';
 import {randomId} from './random-id.mjs';
@@ -42,10 +43,10 @@ export async function evaluateCheck(options) {
   const critical = game.settings.get('vitruviy', 'criticalOnDoubleSuccess') === true && attempts[selected].faces.includes(6);
   return {...params, attempts, selected, total: attempts[selected].total, critical, rolls};
 }
-export function checkHTML(result, label, _action = "", {description = "", descriptionHTML = null, damage = null, modifier = 0, tier = "", hasTier = true, img = "",quantity=1} = {}) {
+export function checkHTML(result, label, _action = "", {description = "", descriptionHTML = null, damage = null, modifier = 0, tier = "", hasTier = true, img = "",quantity=1,valueFormula=""} = {}) {
   return `<article class="vit-chat"><header>${img ? `<img class="vit-chat-item-icon" src="${escape(img)}" alt="">` : ""}${escape(label)} | ${t(result.mode)}</header>${quantity>1?`<p class="vit-card-quantity">${t('Quantity')}: ${quantity}</p>`:''}${descriptionHTML !== null ? `<div class="vit-public-description vit-item-rich">${descriptionHTML}</div>` : description ? `<p class="vit-public-description">${escape(description)}</p>` : ""}
     ${result.attempts.map((a, i) => `<div class="vit-attempt ${i === result.selected ? "chosen" : ""}"><div>${a.symbols.map((s, j) => `<b class="vit-die" title="d6: ${a.faces[j]}">${s ? "◆".repeat(s) : "—"}</b>`).join("") || t("ZeroPool")}</div></div>`).join("")}
-    <footer class="vit-result-summary"><span class="vit-result-stat">${t("Successes")}: <strong class="vit-result-number">${result.total}</strong>${result.critical ? ` <b class="vit-critical">${t('Critical')}</b>` : ''}</span>${damage !== null ? `<span class="vit-item-damage">${t("Value")}: <strong class="vit-result-number">${damage}</strong> <small>(${result.total} × ${modifier}${hasTier ? `; ${t("Tier")} ${escape(tier)}` : ""})</small></span>` : ""}</footer></article>`;
+    <footer class="vit-result-summary"><span class="vit-result-stat">${t("Successes")}: <strong class="vit-result-number">${result.total}</strong>${result.critical ? ` <b class="vit-critical">${t('Critical')}</b>` : ''}</span>${damage !== null ? `<span class="vit-item-damage">${t("Value")}: <strong class="vit-result-number">${damage}</strong> <small>(${valueFormula?escape(valueFormula):`${result.total} × ${modifier}${hasTier ? `; ${t("Tier")} ${escape(tier)}` : ""}`})</small></span>` : ""}</footer></article>`;
 }
 export async function rollAttribute(actor, attribute, options = {}) {
   if (!actor.isOwner) throw new Error(t("NoPermission"));
@@ -55,15 +56,16 @@ export async function rollAttribute(actor, attribute, options = {}) {
   pending.add(lock);
   try {
     let values = options;
+    const saved=dialogChoices('attribute');
     if (!options.fastForward) {
       values = await foundry.applications.api.DialogV2.prompt({classes:["vitruviy","vit-dialog"],
         window: {title: `${actor.name} · ${t(attribute)}`},
         content: `<div class="vit-roll-form">
           ${options.contextHTML??''}
-          ${options.chooseBranch?`<label>${t('RollBranch')}<select name="branch">${['base','attack','defense'].map(branch=>`<option value="${branch}" ${branch===(options.branch??'base')?'selected':''}>${t(branch==='base'?'BaseAttribute':branch==='attack'?'Attack':'Defense')} (${attributePool(actor,attribute,branch)})</option>`).join('')}</select></label>`:''}
+          ${options.chooseBranch?`<label>${t('RollBranch')}<select name="branch">${['base','attack','defense'].map(branch=>`<option value="${branch}" ${branch===(saved.branch??options.branch??'base')?'selected':''}>${t(branch==='base'?'BaseAttribute':branch==='attack'?'Attack':'Defense')} (${attributePool(actor,attribute,branch)})</option>`).join('')}</select></label>`:''}
           ${options.inspirationEnabled ? `<label>${t("UseInspiration")} (${Number(options.inspirationCost??1)})<input type="checkbox" name="useInspiration" checked></label>` : ""}
-          <label>${t("Mode")}<select name="mode"><option value="disadvantage" ${options.mode==='disadvantage'?'selected':''}>${t("disadvantage")}</option><option value="normal" ${!options.mode||options.mode==='normal'?'selected':''}>${t("normal")}</option><option value="advantage" ${options.mode==='advantage'?'selected':''}>${t("advantage")}</option></select></label>
-          <label>${t("RollMode")}<select name="rollMode"><option value="public">${t("Public")}</option><option value="gm" ${["gm", "blind", "self"].includes(game.settings.get("core", "messageMode")) ? "selected" : ""}>${t("Hidden")}</option></select></label></div>`,
+          <label>${t("Mode")}<select name="mode"><option value="disadvantage" ${(options.mode??saved.mode)==='disadvantage'?'selected':''}>${t("disadvantage")}</option><option value="normal" ${(options.mode??saved.mode??'normal')==='normal'?'selected':''}>${t("normal")}</option><option value="advantage" ${(options.mode??saved.mode)==='advantage'?'selected':''}>${t("advantage")}</option></select></label>
+          <label>${t("RollMode")}<select name="rollMode"><option value="public">${t("Public")}</option><option value="gm" ${saved.rollMode ? saved.rollMode==="gm" : ["gm", "blind", "self"].includes(game.settings.get("core", "messageMode")) ? "selected" : ""}>${t("Hidden")}</option></select></label></div>`,
         ok: {label: t("Roll"), callback: (_event, button) => Object.fromEntries(new FormData(button.form))}, rejectClose: false
       });
       if (!values) return null;
@@ -77,6 +79,7 @@ export async function rollAttribute(actor, attribute, options = {}) {
     const spend = Number(values.spend ?? 0), bonus = Number(values.bonus ?? 0);
     if (!Number.isInteger(spend) || spend < 0 || spend > actor.system.inspiration.value || !Number.isInteger(bonus) || bonus < 0) throw new Error(t("InvalidCheck"));
     const result = await evaluateCheck({pool: attributePool(actor,attribute,branch) + bonus, mode: values.mode ?? "normal", repeats: Number(values.repeats ?? (values.mode && values.mode !== "normal" ? 1 : 0)), difficulty: values.difficulty === "" || values.difficulty == null ? null : Number(values.difficulty)});
+    if(!options.fastForward)rememberChoices('attribute',values,['branch','mode','rollMode']);
     result.branch=branch;
     result.useInspiration = useInspiration;
     result.messageMode = ({publicroll:"public",gmroll:"gm",blindroll:"blind",selfroll:"self"})[values.rollMode] ?? values.rollMode ?? game.settings.get("core", "messageMode");

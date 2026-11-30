@@ -7,6 +7,9 @@ export function statusDefinitions() {
   return [...new Map(Object.values(CONFIG.statusEffects).filter(s=>s?.id).map(s=>[s.id,s])).values()];
 }
 export function registerWound() {
+  for(const [id,name,img] of [['darkvision','VIT.Darkvision','icons/svg/eye.svg'],['blindsight','VIT.Blindsight','icons/svg/blind.svg']]){
+    if(!statusDefinitions().some(status=>status.id===id))CONFIG.statusEffects[id]={id,name,img};
+  }
   CONFIG.statusEffects[WOUNDED] = {id:WOUNDED,name:'VIT.Wounded',img:'icons/svg/blood.svg'};
 }
 export function applyConditionCatalog() {

@@ -1,3 +1,4 @@
+import {dialogChoices,rememberChoices} from './dialog-memory.mjs';
 import {ATTRIBUTES} from './dice.mjs';
 import {rollAttribute,t,escape,checkHTML} from './rolls.mjs';
 import {resourceOperation,registerResourceAction} from './operations.mjs';
@@ -75,12 +76,14 @@ export async function defend(actor,message){
   if(!actor?.isOwner)throw Error(t('NoPermission'));
   const key=`${actor.uuid}:${message.uuid??message.id}`;if(pendingResponses.has(key))return;pendingResponses.add(key);
   try{
-  const defaultVisibility=privateResponses()?'gm':'public';
+  const saved=dialogChoices('response');
+  const defaultVisibility=saved.rollMode??(privateResponses()?'gm':'public');
   const values=await foundry.applications.api.DialogV2.prompt({classes:['vitruviy','vit-dialog'],window:{title:`${t('ResponseRoll')} - ${actor.name}`},
-    content:`<div class="vit-roll-form"><label>${t('Attribute')}<select name="attribute">${ATTRIBUTES.map(key=>`<option value="${key}">${t(key)} (${attributePool(actor,key)})</option>`).join('')}</select></label><label>${t('RollBranch')}<select name="branch"><option value="base">${t('BaseAttribute')}</option><option value="attack">${t('Attack')}</option><option value="defense" selected>${t('Defense')}</option></select></label><label>${t('Mode')}<select name="mode">${['normal','advantage','disadvantage'].map(mode=>`<option value="${mode}">${t(mode)}</option>`).join('')}</select></label><label>${t('RollMode')}<select name="rollMode"><option value="public" ${defaultVisibility==='public'?'selected':''}>${t('Public')}</option><option value="gm" ${defaultVisibility==='gm'?'selected':''}>${t('Hidden')}</option></select></label><output class="vit-response-pools" data-response-pools></output><p class="vit-hint" title="${escape(t('ResponseVisibilityChoiceHint'))}">${t('ResponseVisibilityShort')}</p></div>`,render:(_event,dialog)=>bindResponsePools(dialog.element,actor),ok:{label:t('Roll'),callback:(_event,button)=>Object.fromEntries(new FormData(button.form))},rejectClose:false});
+    content:`<div class="vit-roll-form"><label>${t('Attribute')}<select name="attribute">${ATTRIBUTES.map(key=>`<option value="${key}" ${key===saved.attribute?'selected':''}>${t(key)} (${attributePool(actor,key)})</option>`).join('')}</select></label><label>${t('RollBranch')}<select name="branch"><option value="base" ${saved.branch==='base'?'selected':''}>${t('BaseAttribute')}</option><option value="attack" ${saved.branch==='attack'?'selected':''}>${t('Attack')}</option><option value="defense" ${(saved.branch??'defense')==='defense'?'selected':''}>${t('Defense')}</option></select></label><label>${t('Mode')}<select name="mode">${['normal','advantage','disadvantage'].map(mode=>`<option value="${mode}" ${mode===saved.mode?'selected':''}>${t(mode)}</option>`).join('')}</select></label><label>${t('RollMode')}<select name="rollMode"><option value="public" ${defaultVisibility==='public'?'selected':''}>${t('Public')}</option><option value="gm" ${defaultVisibility==='gm'?'selected':''}>${t('Hidden')}</option></select></label><output class="vit-response-pools" data-response-pools></output><p class="vit-hint" title="${escape(t('ResponseVisibilityChoiceHint'))}">${t('ResponseVisibilityShort')}</p></div>`,render:(_event,dialog)=>bindResponsePools(dialog.element,actor),ok:{label:t('Roll'),callback:(_event,button)=>Object.fromEntries(new FormData(button.form))},rejectClose:false});
   if(values===null)return;
   const attribute=values.attribute,branch=values.branch??'defense',mode=values.mode??'normal',visibility=values.rollMode??defaultVisibility;
   if(!['base','attack','defense'].includes(branch)||!ATTRIBUTES.includes(attribute)||!['normal','advantage','disadvantage'].includes(mode)||!['public','gm'].includes(visibility))throw Error(t('InvalidCheck'));
+  rememberChoices('response',values,['attribute','branch','mode','rollMode']);
   if(visibility==='gm')return await resourceOperation(actor,'defend',{messageUuid:message.uuid,attribute,branch,mode,visibility},async()=>{
     if(!game.user.isGM)throw Error(t('ResourceNeedsGM'));
     const result=await evaluateCheck({pool:attributePool(actor,attribute,branch),mode,repeats:mode==='normal'?0:1});

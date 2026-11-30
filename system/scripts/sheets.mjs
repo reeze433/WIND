@@ -1,3 +1,4 @@
+import {configuredEffects,configuredEffectViews,editConfiguredEffect} from './configured-effects.mjs';
 import {modeViews,editActionMode,deleteActionMode} from './item-modes.mjs';
 import {bindItemTooltips} from './item-tooltips.mjs';
 import {panelGridLimit,panelOrder,usesCardGrid} from './card-defaults.mjs';
@@ -296,6 +297,15 @@ export class VitruviyActorSheet extends HandlebarsApplicationMixin(ActorSheetV2)
   }
 }
 export class VitruviyItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
+  static async onConfiguredEffect(_event,target){
+    if(!this.isEditable||!this._itemEditing)return;
+    const index=target.dataset.index===undefined?undefined:Number(target.dataset.index);
+    try{
+      if(target.dataset.action==='removeConfiguredEffect'){
+        await this.item.update({'system.configuredEffects':configuredEffects(this.item).filter((_entry,i)=>i!==index)});
+      }else await editConfiguredEffect(this.item,index);
+    }catch(error){ui.notifications.error(error.message);}
+  }
   static async onToggleItemEdit(){
     if(!this.isEditable)return;
     if(this._itemEditing)await this.submit();
@@ -315,10 +325,15 @@ export class VitruviyItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     }catch{throw Error(t('InvalidChargeFormula'));}
     return data;
   }
-  static DEFAULT_OPTIONS = {classes: ["vitruviy", "vit-item"], position: {width: 550, height: 720}, window: {resizable: true}, form: {submitOnChange: true, closeOnSubmit: false}, actions: {toggleItemEdit:this.onToggleItemEdit,addActionMode:this.onAddActionMode,editActionMode:this.onEditActionMode,deleteActionMode:this.onDeleteActionMode,itemTab:this.onItemTab,clearChargeReceiver:this.onClearChargeReceiver,clearChargeSource:this.onClearChargeSource,publish: this.onPublish, rollItem: this.onItemRoll}};
+  static DEFAULT_OPTIONS = {classes: ["vitruviy", "vit-item"], position: {width: 550, height: 720}, window: {resizable: true}, form: {submitOnChange: true, closeOnSubmit: false}, actions: {configureEffect:this.onConfiguredEffect,removeConfiguredEffect:this.onConfiguredEffect,toggleItemEdit:this.onToggleItemEdit,addActionMode:this.onAddActionMode,editActionMode:this.onEditActionMode,deleteActionMode:this.onDeleteActionMode,itemTab:this.onItemTab,clearChargeReceiver:this.onClearChargeReceiver,clearChargeSource:this.onClearChargeSource,publish: this.onPublish, rollItem: this.onItemRoll}};
   static PARTS = {body: {template: "systems/vitruviy/templates/item.hbs"}};
-  async _prepareContext(options) { return Object.assign(await super._prepareContext(options), {item: this.item, system: this.item.system,itemEditing:this.isEditable&&this._itemEditing===true,canEditItem:this.isEditable,actionModeViews:modeViews(this.item),chargeFormulaError:chargeFormulaError(this.item),gridSizes:{3:'3 × 6',4:'4 × 6',5:'5 × 6'},...(this.item.actor?itemAvailability(this.item):{}),consumesQuantity:this.item.system.quantityUsage==='consume'||(this.item.system.quantityUsage==='auto'&&this.item.system.chargeReceiverId&&!this.item.system.chargesEnabled&&!this.item.system.chargeSourceId),
+  async _preRender(context,options){
+    this._itemScrollTop=this.element?.querySelector('.window-content')?.scrollTop??0;
+    await super._preRender(context,options);
+  }
+  async _prepareContext(options) { return Object.assign(await super._prepareContext(options), {item: this.item, system: this.item.system,itemEditing:this.isEditable&&this._itemEditing===true,canEditItem:this.isEditable,configuredEffectViews:configuredEffectViews(this.item),visionCondition:['darkvision','blindsight'].includes(this.item.getFlag?.('vitruviy','statusId')),actionModeViews:modeViews(this.item),chargeFormulaError:chargeFormulaError(this.item),gridSizes:{3:'3 × 6',4:'4 × 6',5:'5 × 6'},...(this.item.actor?itemAvailability(this.item):{}),consumesQuantity:this.item.system.quantityUsage==='consume'||(this.item.system.quantityUsage==='auto'&&this.item.system.chargeReceiverId&&!this.item.system.chargesEnabled&&!this.item.system.chargeSourceId),
     customResourceOptions:{'':'—',...Object.fromEntries(resourceDefinitions().map(entry=>[entry.id,entry.name])),...(this.item.system.customResourceId&&!resourceDefinitions().some(entry=>entry.id===this.item.system.customResourceId)?{[this.item.system.customResourceId]:t('CustomResourceUnavailable')}:{})},
+    valueModes:{damage:t('Damage'),healing:t('Healing')},
     quantityUsageModes:{auto:t('QuantityAuto'),none:t('QuantityNoConsume'),consume:t('QuantityConsume')},
     itemDescriptionTab:!this._itemTab||this._itemTab==='description',itemActivationTab:this._itemTab==='activation'||this._itemTab==='effects',
     areaPlacements:{self:t('AreaPlacement_self'),point:t('AreaPlacement_point')},
@@ -333,6 +348,8 @@ export class VitruviyItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     categories:Object.fromEntries(CATEGORIES.map(k=>[k,categoryLabel(k)])),category:categoryOf(this.item),canUse: !!this.item.actor, condition: categoryOf(this.item) === "condition", equipment: categoryOf(this.item) === "equipment", ability: categoryOf(this.item) === "ability"}); }
   async _onRender(context,options){
     await super._onRender(context,options);
+    const scroller=this.element.querySelector('.window-content');
+    if(scroller)scroller.scrollTop=this._itemScrollTop??0;
     const header=this.element.querySelector('.window-header');
     if(header){
       let toggle=header.querySelector('.vit-title-edit');

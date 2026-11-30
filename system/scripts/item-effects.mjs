@@ -45,7 +45,7 @@ export async function applyItemEffect(message,userId){
   if(target.getFlag('vitruviy',`itemEffectsApplied.${message.id}`))continue;
   const data=effectData(effect,message.id);
   // Reusing one source refreshes its bonus instead of multiplying it indefinitely.
-  const existing=target.effects.find(entry=>entry.getFlag('vitruviy','sourceItemUuid')===effect.sourceItemUuid);
+  const existing=target.effects.find(entry=>entry.getFlag('vitruviy','sourceItemUuid')===effect.sourceItemUuid&&!entry.getFlag('vitruviy','configuredTrigger'));
   if(existing?.getFlag('vitruviy','messageId')===message.id)continue;
   if(existing)await checkedUpdate(existing,data);
   else if(!(await target.createEmbeddedDocuments('ActiveEffect',[data]))?.length)throw new Error(t('UpdateCancelled'));

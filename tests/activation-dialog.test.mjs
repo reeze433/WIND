@@ -72,9 +72,10 @@ test('private dice placeholder uses WIND markup without touching hidden content,
  const before=content.innerHTML;styleHiddenRoll({isRoll:true,isContentVisible:true},html);assert.equal(content.innerHTML,before);styleHiddenRoll({isRoll:false,isContentVisible:false},html);assert.equal(content.innerHTML,before);
 });
 test('public responses can choose base, attack or defense; selected bonuses and branch labels match',async()=>{
+ let previousBranch='defense';
  for(const [branch,count,label]of [['base',3,'BaseAttribute'],['attack',4,'Attack'],['defense',5,'Defense']]){
   const message=responseSetup('public');choice={attribute:'combat',branch,mode:'normal',rollMode:'public'};await defend(actor,message);
-  assert.equal(prompts.length,1);assert.match(prompts[0].content,/name="branch"/);assert.match(prompts[0].content,/value="defense" selected/);assert.deepEqual(dice,[`${count}d6`]);assert.equal(actor.getFlag('vitruviy','defenses.attack').branch,branch);assert.equal(messages[0].flags.vitruviy.response.result.total,count);assert.match(messages[0].content,new RegExp(`VIT.${label}`));
+  assert.equal(prompts.length,1);assert.match(prompts[0].content,/name="branch"/);assert.match(prompts[0].content,new RegExp(`value="${previousBranch}" selected`));previousBranch=branch;assert.deepEqual(dice,[`${count}d6`]);assert.equal(actor.getFlag('vitruviy','defenses.attack').branch,branch);assert.equal(messages[0].flags.vitruviy.response.result.total,count);assert.match(messages[0].content,new RegExp(`VIT.${label}`));
  }
 });
 test('hidden response uses the selected branch; invalid branch cannot roll or record anything',async()=>{
